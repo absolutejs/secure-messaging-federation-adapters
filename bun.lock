@@ -10,23 +10,24 @@
     },
     "delivery": {
       "name": "@absolutejs/secure-messaging-federation-delivery",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "dependencies": {
-        "@absolutejs/manifest": "^0.9.0",
-        "@sinclair/typebox": "^0.34.0",
+        "@absolutejs/manifest": "^0.10.0",
+        "typebox": "^1.4.8",
       },
       "devDependencies": {
-        "@absolutejs/e2ee": "0.8.0",
-        "@absolutejs/e2ee-mls": "0.5.0",
-        "@absolutejs/secure-messaging": "0.5.0",
-        "@absolutejs/secure-messaging-federation": "0.1.0",
+        "@absolutejs/changelog": "^0.10.0",
+        "@absolutejs/e2ee": "0.8.1",
+        "@absolutejs/e2ee-mls": "0.6.0",
+        "@absolutejs/secure-messaging": "0.6.2",
+        "@absolutejs/secure-messaging-federation": "0.1.1",
         "@types/bun": "^1.3.14",
         "prettier": "^3.9.0",
         "typescript": "^5.9.0",
       },
       "peerDependencies": {
-        "@absolutejs/e2ee": ">=0.8.0 <0.9",
-        "@absolutejs/secure-messaging-federation": ">=0.1.0 <0.2",
+        "@absolutejs/e2ee": ">=0.8.1 <0.9",
+        "@absolutejs/secure-messaging-federation": ">=0.1.1 <0.2",
       },
     },
     "https": {
@@ -87,15 +88,15 @@
   "packages": {
     "@absolutejs/changelog": ["@absolutejs/changelog@0.10.0", "", { "dependencies": { "typescript": "^5.8.3" }, "bin": { "absolute-changelog": "dist/cli.js" } }, "sha512-B0IVqK1tMRAtshuj1dhAPOsiMfnq1ZuCoUNKVv2SxWMBCp2ce4PkkQUyQb1++G1Q7niyurzHGGT+UfuP+EQ0kA=="],
 
-    "@absolutejs/e2ee": ["@absolutejs/e2ee@0.8.0", "", { "dependencies": { "@absolutejs/manifest": "^0.9.0", "@sinclair/typebox": "^0.34.0" } }, "sha512-POqferRMc0rfqsl2BItK+yFwc5118unC2FJYhDCf/lSt7C83uSzmrIhqGqSO3LXrgigR9KkC/2Pzw3Eur5RXOQ=="],
+    "@absolutejs/e2ee": ["@absolutejs/e2ee@0.8.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-ihZTuhps57sjvKgjYZ/40uK5fgNTbo8QdMRLmKJVcadM2/9URpVMLA/rms7OH3osIBsjshNAf/fLI0cEOjOvGw=="],
 
-    "@absolutejs/e2ee-mls": ["@absolutejs/e2ee-mls@0.5.0", "", { "dependencies": { "@absolutejs/manifest": "^0.9.0", "@noble/ciphers": "2.2.0", "@noble/hashes": "2.0.1", "@sinclair/typebox": "^0.34.0", "ts-mls": "2.0.0-rc.16" }, "peerDependencies": { "@absolutejs/e2ee": ">=0.8.0 <0.9" } }, "sha512-sajkWuSIzsc6A1H/XG3d6SHkQMRfDRJ9YsDRaQTVyY3H2ihRTrs5TQufeBDvy6R1cR+SsXS+dT/YHMweJAbtcg=="],
+    "@absolutejs/e2ee-mls": ["@absolutejs/e2ee-mls@0.6.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "@noble/ciphers": "2.2.0", "@noble/hashes": "2.0.1", "ts-mls": "2.0.0-rc.16", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/e2ee": ">=0.8.1 <0.9.0" } }, "sha512-wk76rDcgolLMt5r+O83bz0j354hT2t01D74mHBpajfw/QZIi89tR7isb6j5pMt1Syex8+bgXJSzEYpMIt/Teag=="],
 
-    "@absolutejs/manifest": ["@absolutejs/manifest@0.9.0", "", { "peerDependencies": { "@sinclair/typebox": ">=0.34.0 <0.35.0" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-naNDdwNoWQgJ3HuFbAu1UcOVR7SGpLBJz/seO8MMX32vrxk6esgzY7OB1CL8YDOegtI/EqQfcvnulnP66A9aGg=="],
+    "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/secure-messaging": ["@absolutejs/secure-messaging@0.5.0", "", { "dependencies": { "@absolutejs/e2ee": "0.8.0", "@absolutejs/manifest": "^0.9.0", "@sinclair/typebox": "^0.34.0" } }, "sha512-61PVcDnhdT2qKjwIDRzHPLXlD5c48ZM0CC0m03/GKPYleq/NK3fuUHlubGfTnDEu0tQZo6HkQDB4sUHTwu7t9w=="],
+    "@absolutejs/secure-messaging": ["@absolutejs/secure-messaging@0.6.2", "", { "dependencies": { "@absolutejs/e2ee": "0.8.1", "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-+QyPqIdwiYROiab7KZ64R5qMOpu/blmvFy5ZxGx0LD4aqtDyQ1m1Zitf+tBsgVUhG3bi9nnGagwU754Xe3ZATQ=="],
 
-    "@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.0", "", { "dependencies": { "@absolutejs/manifest": "^0.9.0", "@sinclair/typebox": "^0.34.0" } }, "sha512-Yx/w8sxwE2fsn/w1hOT6S8ElpcB+VAiiKyZjFNC4eKkJ307Q3YMDx7An//lLR9txxFKHbN23UHLtMjnvJK5CVw=="],
+    "@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
 
     "@absolutejs/secure-messaging-federation-delivery": ["@absolutejs/secure-messaging-federation-delivery@workspace:delivery"],
 
@@ -113,8 +114,6 @@
 
     "@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
 
-    "@sinclair/typebox": ["@sinclair/typebox@0.34.52", "", {}, "sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw=="],
-
     "@types/bun": ["@types/bun@1.4.0", "", { "dependencies": { "bun-types": "1.4.0" } }, "sha512-K+lZULY23vRgK/CfTjFIV+tyifaNdSMlPh9j+6mQ/cLfpOznLyAuzgV/JQysyECpkBQLVMSyvjlr2fBUSA9wFQ=="],
 
     "@types/node": ["@types/node@26.4.0", "", { "dependencies": { "undici-types": "~8.3.0" } }, "sha512-faiGnoIrLH/V8cibOMEAZ8pMw6oXqSukl29ra4mN8GdaB2ZewzeaLj+INpV5N+Z1eKWzY+IzaIZH2EIR6YZRNQ=="],
@@ -130,17 +129,5 @@
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
     "undici-types": ["undici-types@8.3.0", "", {}, "sha512-j375ScV60dom+YkPFIfTLcOiPxkN/buHz5GobjLhixFuANaNs3C9l4GmrWqejgXWJ7BbJcFYpTEUkS1Ge8bpZQ=="],
-
-    "@absolutejs/secure-messaging-federation-https/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
-
-    "@absolutejs/secure-messaging-federation-https/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
-
-    "@absolutejs/secure-messaging-federation-mimi/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
-
-    "@absolutejs/secure-messaging-federation-mimi/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
-
-    "@absolutejs/secure-messaging-federation-webcrypto/@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
-
-    "@absolutejs/secure-messaging-federation-webcrypto/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
   }
 }
