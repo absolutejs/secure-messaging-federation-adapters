@@ -6,6 +6,10 @@ import type {
   FederationTransportAdapter,
   SignedFederationEnvelope,
 } from "@absolutejs/secure-messaging-federation";
+import {
+  clearFederationHealthLog,
+  createFederationHealthChecks,
+} from "@absolutejs/secure-messaging-federation/health";
 import { expect, test } from "bun:test";
 import {
   createFederatedDeliveryService,
@@ -470,3 +474,45 @@ import {
   type SecureMessagingStore,
   type SecureMessagingStoredConversation,
 } from "@absolutejs/secure-messaging";
+
+test("records the transport for federation health", async () => {
+  clearFederationHealthLog();
+  const memory = network();
+  const failing = memory.transport("alice.example");
+  const alice = createFederatedDeliveryService({
+    directory: directory("alice.example", "bob-laptop", []),
+    limits,
+    localDomain: "alice.example",
+    maximumMessagesPerReceive: 10,
+    now: () => now,
+    replayStore: replayStore(),
+    signatureProvider: signatures,
+    transport: {
+      ...failing,
+      send: async () => {
+        throw Object.assign(new Error("Service Unavailable"), {
+          status: 503,
+        });
+      },
+    },
+  });
+  for (const id of ["message-1", "message-2", "message-3"])
+    await expect(
+      alice.send([
+        {
+          bytes: Uint8Array.of(1),
+          conversationId: "c_7gsC1fWaQWqvPYxV",
+          id,
+          kind: "application",
+          recipientDeviceId: "bob-laptop",
+        },
+      ]),
+    ).rejects.toThrow();
+  const check = createFederationHealthChecks({ graceMs: 0 }).find(
+    (entry) => entry.name === "federation_transport",
+  );
+  const result = await check?.check();
+  expect(result?.status).toBe("fail");
+  expect(result?.observed?.failing).toEqual(["send"]);
+  clearFederationHealthLog();
+});
