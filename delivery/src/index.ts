@@ -7,6 +7,7 @@ import {
   FEDERATION_CONTRACT,
   signFederationEnvelope,
   verifyFederationEnvelope,
+  watchFederationTransport,
   type FederationEnvelope,
   type FederationLimits,
   type FederationReplayStore,
@@ -75,97 +76,106 @@ export const createFederatedDeliveryService = (input: {
   readonly replayStore: FederationReplayStore;
   readonly signatureProvider: FederationSignatureProvider;
   readonly transport: FederationTransportAdapter;
-}): DeliveryService => ({
-  acknowledge: async ({ cursor }) =>
-    input.transport.acknowledge({
-      cursor,
-      localDomain: input.localDomain,
-    }),
-  receive: async ({ value: cursor }) => {
-    const batch = await input.transport.receive({
-      ...(cursor === undefined ? {} : { cursor }),
-      localDomain: input.localDomain,
-      maximumMessages: input.maximumMessagesPerReceive,
-    });
-    if (batch.messages.length > input.maximumMessagesPerReceive)
-      throw new Error("Federation transport exceeded the receive batch limit.");
-    const messages: DeliveryMessage[] = [];
-    for (const signed of batch.messages) {
-      const envelope = signed.envelope;
-      const inboundSession = await input.directory.resolveInboundSession({
-        originDomain: envelope.originDomain,
-        routeId: envelope.routeId,
-        sessionId: envelope.sessionId,
-      });
-      if (inboundSession === undefined)
-        throw new Error("Federation session is not configured for this route.");
-      requireSession(inboundSession.session, inboundSession.securityMode);
-      const verified = await verifyFederationEnvelope({
-        limits: input.limits,
+}): DeliveryService => {
+  // Recorded for @absolutejs/secure-messaging-federation/health.
+  const transport = watchFederationTransport(input.transport);
+  return {
+    acknowledge: async ({ cursor }) =>
+      transport.acknowledge({
+        cursor,
         localDomain: input.localDomain,
-        now: input.now?.() ?? Date.now(),
-        replayStore: input.replayStore,
-        session: inboundSession.session,
-        signatureProvider: input.signatureProvider,
-        signed,
+      }),
+    receive: async ({ value: cursor }) => {
+      const batch = await transport.receive({
+        ...(cursor === undefined ? {} : { cursor }),
+        localDomain: input.localDomain,
+        maximumMessages: input.maximumMessagesPerReceive,
       });
-      const route = await input.directory.resolveVerifiedInboundRoute(verified);
-      if (route === undefined)
-        throw new Error("Verified federation route is not configured.");
-      messages.push(
-        Object.freeze({
-          bytes: verified.payload,
-          conversationId: route.conversationId,
-          id: verified.id,
-          kind: verified.kind,
-          ...(route.recipientDeviceId === undefined
-            ? {}
-            : { recipientDeviceId: route.recipientDeviceId }),
-        }),
-      );
-    }
-    return Object.freeze({
-      ...(batch.cursor === undefined ? {} : { cursor: batch.cursor }),
-      messages: Object.freeze(messages),
-    });
-  },
-  send: async (messages) => {
-    if (messages.length === 0) return;
-    const signed = await Promise.all(
-      messages.map(async (message) => {
-        const route = await input.directory.resolveOutboundRoute(message);
-        if (route === undefined)
+      if (batch.messages.length > input.maximumMessagesPerReceive)
+        throw new Error(
+          "Federation transport exceeded the receive batch limit.",
+        );
+      const messages: DeliveryMessage[] = [];
+      for (const signed of batch.messages) {
+        const envelope = signed.envelope;
+        const inboundSession = await input.directory.resolveInboundSession({
+          originDomain: envelope.originDomain,
+          routeId: envelope.routeId,
+          sessionId: envelope.sessionId,
+        });
+        if (inboundSession === undefined)
           throw new Error(
-            "Federation route is not configured for the message.",
+            "Federation session is not configured for this route.",
           );
-        requireSession(route.session, route.securityMode);
-        return signFederationEnvelope({
-          envelope: {
-            contract: FEDERATION_CONTRACT,
-            createdAt: input.now?.() ?? Date.now(),
-            destinationDomain:
-              route.session.initiatorDomain === input.localDomain
-                ? route.session.responderDomain
-                : route.session.initiatorDomain,
-            expiresAt: route.expiresAt,
-            id: message.id,
-            kind: message.kind,
-            originDomain: input.localDomain,
-            payload: message.bytes,
-            routeId: route.routeId,
-            sessionId: route.session.sessionId,
-            transcriptHash: route.session.transcriptHash,
-          },
+        requireSession(inboundSession.session, inboundSession.securityMode);
+        const verified = await verifyFederationEnvelope({
           limits: input.limits,
           localDomain: input.localDomain,
           now: input.now?.() ?? Date.now(),
-          session: route.session,
+          replayStore: input.replayStore,
+          session: inboundSession.session,
           signatureProvider: input.signatureProvider,
+          signed,
         });
-      }),
-    );
-    await input.transport.send(signed);
-  },
-});
+        const route =
+          await input.directory.resolveVerifiedInboundRoute(verified);
+        if (route === undefined)
+          throw new Error("Verified federation route is not configured.");
+        messages.push(
+          Object.freeze({
+            bytes: verified.payload,
+            conversationId: route.conversationId,
+            id: verified.id,
+            kind: verified.kind,
+            ...(route.recipientDeviceId === undefined
+              ? {}
+              : { recipientDeviceId: route.recipientDeviceId }),
+          }),
+        );
+      }
+      return Object.freeze({
+        ...(batch.cursor === undefined ? {} : { cursor: batch.cursor }),
+        messages: Object.freeze(messages),
+      });
+    },
+    send: async (messages) => {
+      if (messages.length === 0) return;
+      const signed = await Promise.all(
+        messages.map(async (message) => {
+          const route = await input.directory.resolveOutboundRoute(message);
+          if (route === undefined)
+            throw new Error(
+              "Federation route is not configured for the message.",
+            );
+          requireSession(route.session, route.securityMode);
+          return signFederationEnvelope({
+            envelope: {
+              contract: FEDERATION_CONTRACT,
+              createdAt: input.now?.() ?? Date.now(),
+              destinationDomain:
+                route.session.initiatorDomain === input.localDomain
+                  ? route.session.responderDomain
+                  : route.session.initiatorDomain,
+              expiresAt: route.expiresAt,
+              id: message.id,
+              kind: message.kind,
+              originDomain: input.localDomain,
+              payload: message.bytes,
+              routeId: route.routeId,
+              sessionId: route.session.sessionId,
+              transcriptHash: route.session.transcriptHash,
+            },
+            limits: input.limits,
+            localDomain: input.localDomain,
+            now: input.now?.() ?? Date.now(),
+            session: route.session,
+            signatureProvider: input.signatureProvider,
+          });
+        }),
+      );
+      await transport.send(signed);
+    },
+  };
+};
 
 export { manifest } from "./manifest";

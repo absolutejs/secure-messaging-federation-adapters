@@ -40,6 +40,10 @@ Pass `delivery` to `createSecureMessagingClient`. The directory is the policy
 boundary: it must return negotiated, unexpired sessions and opaque routes for
 the current tenant.
 
+## Health
+
+The bridge wraps its transport with `watchFederationTransport`, so sends, receives and acknowledgements show in `federation_transport` from `@absolutejs/secure-messaging-federation/health`. Signing, replay and refused envelopes show in that package's other checks, and the bridge failing as a whole shows in `messaging_delivery` from `@absolutejs/secure-messaging/health`.
+
 ## Protocol position
 
 This package is an AbsoluteJS bridge, not a claim of independent MIMI
