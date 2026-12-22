@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"summary": "Persist the original signed envelope and require durable transport deduplication.",
+					"migration": {
+						"instruction": "Provide a tenant and device scoped journal and a transport that rejects conflicting retries.",
+						"manual": true
+					},
+					"symbols": [
+						"createFederatedDeliveryService"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.1.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "The route and session directory is recorded in the federation_directory health check (needs federation 0.1.5), so a broken directory database fails health instead of hiding behind the transport",
 					"symbols": [

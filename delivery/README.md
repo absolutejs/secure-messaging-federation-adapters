@@ -32,6 +32,7 @@ const delivery = createFederatedDeliveryService({
   maximumMessagesPerReceive: 100,
   replayStore,
   signatureProvider,
+  journal,
   transport,
 });
 ```
@@ -49,3 +50,7 @@ The bridge wraps its transport with `watchFederationTransport`, so sends, receiv
 This package is an AbsoluteJS bridge, not a claim of independent MIMI
 interoperability. Use the revision-pinned MIMI adapter for experiments with the
 active Internet-Drafts and the HTTPS adapter for the hardened network hop.
+
+## Migration to 0.1
+
+Stop old writers and review pending traffic offline. Supply journal with durable true, verified tenantId and deviceId, and transactional loadOrCreate(key, binding, create). Store the first signed result before sending, preserve bytes and timestamps, reject changed bindings, and return the committed winner on races. Keep fences past every retry. The transport must guarantee durableDeduplication, atomically accepting identical signed envelopes once and rejecting conflicts. A restart must never sign a replacement after a lost acknowledgement. Continue to verify inbound sessions and enforce route permissions. Use the Secure Messaging 0.8 delivery guard at the application boundary.

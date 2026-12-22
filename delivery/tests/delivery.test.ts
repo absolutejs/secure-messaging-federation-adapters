@@ -1,3 +1,23 @@
+import { capture } from "./capture";
+import type { FederationDeliveryJournal } from "../src";
+function fixtureJournal(): FederationDeliveryJournal {
+  const entries = new Map<
+    string,
+    { binding: string; value: SignedFederationEnvelope }
+  >();
+  return {
+    tenantId: "test",
+    deviceId: "fixture",
+    durable: true,
+    async loadOrCreate(key, binding, create) {
+      const value = entries.get(key)?.value ?? (await create());
+      if (!entries.has(key)) entries.set(key, { binding, value });
+      const entry = entries.get(key)!;
+      if (entry.binding !== binding) throw Error("changed");
+      return entry.value;
+    },
+  };
+}
 import type {
   FederationLimits,
   FederationReplayStore,
@@ -178,10 +198,17 @@ const stateProtection = async (): Promise<MlsStateProtection> => {
 };
 
 const messagingStore = (): SecureMessagingStore => {
+  const journal = new Map<string, string>();
   const conversations = new Map<string, SecureMessagingStoredConversation>();
   const receipts = new Map<string, string>();
   const outbox = new Map<string, SecureMessagingOutboxEntry>();
   return {
+    getDispatch: async (k) => journal.get(k) ?? null,
+    changeDispatch: async (k, prior, next) => {
+      if ((journal.get(k) ?? null) !== prior) return false;
+      journal.set(k, next);
+      return true;
+    },
     commit: async ({
       conversation,
       expectedRevision,
@@ -251,7 +278,11 @@ test("bridges an opaque protected frame and authenticates before app routing", a
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("alice.example"),
+    transport: {
+      ...memory.transport("alice.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   const bob = createFederatedDeliveryService({
     directory: directory("bob.example", "alice-phone", bobEvents),
@@ -261,7 +292,11 @@ test("bridges an opaque protected frame and authenticates before app routing", a
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("bob.example"),
+    transport: {
+      ...memory.transport("bob.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   const protectedFrame = crypto.getRandomValues(new Uint8Array(128));
   await alice.send([
@@ -298,7 +333,11 @@ test("never resolves application routing for an invalid signature", async () => 
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("alice.example"),
+    transport: {
+      ...memory.transport("alice.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   await alice.send([
     {
@@ -322,7 +361,11 @@ test("never resolves application routing for an invalid signature", async () => 
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("bob.example"),
+    transport: {
+      ...memory.transport("bob.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   await expect(bob.receive({ deviceId: "bob-laptop" })).rejects.toThrow(
     "signature",
@@ -369,7 +412,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("alice.example"),
+    transport: {
+      ...memory.transport("alice.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   const bobDelivery = createFederatedDeliveryService({
     directory: directory("bob.example", "alice-phone", []),
@@ -379,7 +426,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("bob.example"),
+    transport: {
+      ...memory.transport("bob.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   let id = 0;
   const common = {
@@ -403,6 +454,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     delivery: aliceDelivery,
     deviceCredential: aliceCredential,
     provider: aliceProvider,
+    deliveryGuard: {
+      tenantId: "test",
+      authorize: async () => true,
+      review: async () => undefined,
+    },
     store: messagingStore(),
   });
   const bob = createSecureMessagingClient({
@@ -410,6 +466,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     delivery: bobDelivery,
     deviceCredential: bobCredential,
     provider: bobProvider,
+    deliveryGuard: {
+      tenantId: "test",
+      authorize: async () => true,
+      review: async () => undefined,
+    },
     store: messagingStore(),
   });
 
@@ -424,7 +485,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
       })
     ).delivery,
   ).toBe("delivered");
-  expect((await bob.receive()).joined).toEqual(["c_7gsC1fWaQWqvPYxV"]);
+  expect((await capture(bob)).joined).toEqual(["c_7gsC1fWaQWqvPYxV"]);
 
   await alice.send({
     conversationId: "c_7gsC1fWaQWqvPYxV",
@@ -434,7 +495,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     recipientDeviceId: "bob-laptop",
     ttlMs: 30_000,
   });
-  const receivedByBob = await bob.receive();
+  const receivedByBob = await capture(bob);
   expect(receivedByBob.messages[0]?.kind).toBe("application");
   if (receivedByBob.messages[0]?.kind === "application")
     expect(
@@ -449,7 +510,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     recipientDeviceId: "alice-phone",
     ttlMs: 30_000,
   });
-  const receivedByAlice = await alice.receive();
+  const receivedByAlice = await capture(alice);
   expect(receivedByAlice.messages[0]?.kind).toBe("application");
   if (receivedByAlice.messages[0]?.kind === "application")
     expect(
@@ -487,8 +548,10 @@ test("records the transport for federation health", async () => {
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
+    journal: fixtureJournal(),
     transport: {
       ...failing,
+      durableDeduplication: true,
       send: async () => {
         throw Object.assign(new Error("Service Unavailable"), {
           status: 503,
@@ -535,7 +598,11 @@ test("records the route directory for federation health", async () => {
     now: () => now,
     replayStore: replayStore(),
     signatureProvider: signatures,
-    transport: memory.transport("alice.example"),
+    transport: {
+      ...memory.transport("alice.example"),
+      durableDeduplication: true,
+    },
+    journal: fixtureJournal(),
   });
   for (const id of ["message-1", "message-2", "message-3"])
     await expect(
@@ -556,4 +623,43 @@ test("records the route directory for federation health", async () => {
   expect(result?.status).toBe("fail");
   expect(result?.observed?.failing).toEqual(["resolveOutboundRoute"]);
   clearFederationHealthLog();
+});
+
+test("lost acknowledgement reuses exact signed envelope across restart", async () => {
+  const journal = fixtureJournal(),
+    seen: SignedFederationEnvelope[] = [];
+  let clock = now;
+  const service = () =>
+    createFederatedDeliveryService({
+      directory: directory("alice.example", "bob-laptop", []),
+      limits,
+      localDomain: "alice.example",
+      maximumMessagesPerReceive: 10,
+      now: () => clock,
+      replayStore: replayStore(),
+      signatureProvider: signatures,
+      journal,
+      transport: {
+        ...network().transport("alice.example"),
+        durableDeduplication: true,
+        async send(batch) {
+          seen.push(...batch);
+          if (seen.length === 1) throw Error("lost");
+        },
+      },
+    });
+  const msg = {
+    bytes: new Uint8Array(128),
+    conversationId: "c_7gsC1fWaQWqvPYxV",
+    id: "message-1",
+    kind: "application" as const,
+    recipientDeviceId: "bob-laptop",
+  };
+  await expect(service().send([msg])).rejects.toThrow();
+  clock += 50;
+  await service().send([msg]);
+  expect(seen[1]).toEqual(seen[0]);
+  msg.bytes[0] = 1;
+  await expect(service().send([msg])).rejects.toThrow();
+  expect(seen.length).toBe(2);
 });

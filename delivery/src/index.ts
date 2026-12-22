@@ -8,6 +8,7 @@ import {
   signFederationEnvelope,
   verifyFederationEnvelope,
   watchFederationTransport,
+  type SignedFederationEnvelope,
   type FederationEnvelope,
   type FederationLimits,
   type FederationReplayStore,
@@ -68,6 +69,24 @@ const requireSession = (
     );
 };
 
+export type FederationDeliveryJournal = {
+  durable: true;
+  tenantId: string;
+  deviceId: string;
+  /** Atomically retain the first envelope for key and reject a changed binding. */
+  loadOrCreate(
+    key: string,
+    binding: string,
+    create: () => Promise<SignedFederationEnvelope>,
+  ): Promise<SignedFederationEnvelope>;
+};
+const digest = async (bytes: Uint8Array) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
 export const createFederatedDeliveryService = (input: {
   readonly directory: FederationDeliveryDirectory;
   readonly limits: FederationLimits;
@@ -76,14 +95,29 @@ export const createFederatedDeliveryService = (input: {
   readonly now?: () => number;
   readonly replayStore: FederationReplayStore;
   readonly signatureProvider: FederationSignatureProvider;
-  readonly transport: FederationTransportAdapter;
-}): DeliveryService => {
+  readonly transport: FederationTransportAdapter & {
+    durableDeduplication: true;
+  };
+  readonly journal: FederationDeliveryJournal;
+}): DeliveryService & { durableDeduplication: true } => {
+  const { journal } = input;
+  if (
+    input.transport?.durableDeduplication !== true ||
+    journal?.durable !== true ||
+    !journal.tenantId?.trim() ||
+    !journal.deviceId?.trim() ||
+    typeof journal.loadOrCreate !== "function"
+  )
+    throw Error("Durable delivery required");
+  const scope = [journal.tenantId, journal.deviceId, input.localDomain];
+
   // Recorded for @absolutejs/secure-messaging-federation/health.
   const transport = watchFederationTransport(input.transport);
   // The app's own route and session lookups (usually its database), so a
   // broken directory isn't mistaken for a peer that stopped answering.
   const directory = watchFederationCalls("directory", input.directory);
   return {
+    durableDeduplication: true,
     acknowledge: async ({ cursor }) =>
       transport.acknowledge({
         cursor,
@@ -144,38 +178,78 @@ export const createFederatedDeliveryService = (input: {
     send: async (messages) => {
       if (messages.length === 0) return;
       const signed = await Promise.all(
-        messages.map(async (message) => {
+        structuredClone(messages).map(async (message) => {
           const route = await directory.resolveOutboundRoute(message);
           if (route === undefined)
             throw new Error(
               "Federation route is not configured for the message.",
             );
           requireSession(route.session, route.securityMode);
-          return signFederationEnvelope({
-            envelope: {
-              contract: FEDERATION_CONTRACT,
-              createdAt: input.now?.() ?? Date.now(),
-              destinationDomain:
-                route.session.initiatorDomain === input.localDomain
-                  ? route.session.responderDomain
-                  : route.session.initiatorDomain,
-              expiresAt: route.expiresAt,
-              id: message.id,
-              kind: message.kind,
-              originDomain: input.localDomain,
-              payload: message.bytes,
-              routeId: route.routeId,
-              sessionId: route.session.sessionId,
-              transcriptHash: route.session.transcriptHash,
-            },
-            limits: input.limits,
-            localDomain: input.localDomain,
-            now: input.now?.() ?? Date.now(),
-            session: route.session,
-            signatureProvider: input.signatureProvider,
-          });
+          const envelope = {
+            contract: FEDERATION_CONTRACT,
+            createdAt: input.now?.() ?? Date.now(),
+            destinationDomain:
+              route.session.initiatorDomain === input.localDomain
+                ? route.session.responderDomain
+                : route.session.initiatorDomain,
+            expiresAt: route.expiresAt,
+            id: message.id,
+            kind: message.kind,
+            originDomain: input.localDomain,
+            payload: message.bytes,
+            routeId: route.routeId,
+            sessionId: route.session.sessionId,
+            transcriptHash: route.session.transcriptHash,
+          } as const;
+          const key = JSON.stringify([
+            ...scope,
+            message.conversationId,
+            message.id,
+          ]);
+          const bind = async (e: FederationEnvelope) =>
+            JSON.stringify([
+              message.recipientDeviceId ?? null,
+              route.securityMode,
+              e.contract,
+              e.destinationDomain,
+              e.id,
+              e.kind,
+              e.originDomain,
+              e.routeId,
+              e.sessionId,
+              e.transcriptHash,
+              await digest(e.payload),
+            ]);
+          const binding = await bind(envelope);
+          const saved = structuredClone(
+            await journal.loadOrCreate(key, binding, () =>
+              signFederationEnvelope({
+                envelope,
+                limits: input.limits,
+                localDomain: input.localDomain,
+                now: input.now?.() ?? Date.now(),
+                session: route.session,
+                signatureProvider: input.signatureProvider,
+              }),
+            ),
+          );
+          if (
+            (await bind(saved.envelope)) !== binding ||
+            saved.envelope.expiresAt > route.expiresAt
+          )
+            throw Error("Conflicting federation retry");
+          return saved;
         }),
       );
+      const at = input.now?.() ?? Date.now();
+      if (
+        !Number.isSafeInteger(at) ||
+        signed.some(
+          ({ envelope: e }) =>
+            !Number.isSafeInteger(e.expiresAt) || e.expiresAt <= at,
+        )
+      )
+        throw Error("Expired federation delivery");
       await transport.send(signed);
     },
   };
