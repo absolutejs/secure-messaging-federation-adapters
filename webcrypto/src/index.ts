@@ -51,7 +51,12 @@ const requireKey = (
     (algorithm === "RSA-OAEP" &&
       (key.algorithm as RsaHashedKeyAlgorithm).hash.name !== "SHA-256")
   )
-    throw new Error(`${algorithm} ${type} key does not permit ${usage}.`);
+    // Our own key is wrong, not the peer's signature: the hint says so to
+    // @absolutejs/secure-messaging-federation/health.
+    throw Object.assign(
+      new Error(`${algorithm} ${type} key does not permit ${usage}.`),
+      { federationFailure: "invalid" },
+    );
 };
 
 export type WebCryptoFederationSignatureOptions = {
@@ -117,8 +122,10 @@ export const createWebCryptoFederationSignatureProvider = (
         keyId: signature.keyId,
       });
       if (publicKey === undefined) return false;
+      // A resolver that hands back the wrong kind of key is a local mistake;
+      // answering "doesn't verify" would blame the peer for it.
+      requireKey(publicKey, "ECDSA", "public", "verify");
       try {
-        requireKey(publicKey, "ECDSA", "public", "verify");
         return await crypto.subtle.verify(
           { hash: "SHA-256", name: "ECDSA" },
           publicKey,

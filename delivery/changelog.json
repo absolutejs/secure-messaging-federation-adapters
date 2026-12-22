@@ -5,6 +5,19 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "The route and session directory is recorded in the federation_directory health check (needs federation 0.1.5), so a broken directory database fails health instead of hiding behind the transport",
+					"symbols": [
+						"createFederatedDeliveryService"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.0.4"
+		},
+		{
+			"changes": [
+				{
 					"detail": "`createFederatedDeliveryService` records its transport's sends, receives and acknowledgements for `@absolutejs/secure-messaging-federation/health` (`federation_transport`) by wrapping it with `watchFederationTransport`. The peer range moves to `@absolutejs/secure-messaging-federation` `>=0.1.2 <0.2`, the first release with the wrapper.",
 					"kind": "added",
 					"summary": "The delivery bridge's transport shows in federation health",

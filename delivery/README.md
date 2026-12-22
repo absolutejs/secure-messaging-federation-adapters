@@ -42,7 +42,7 @@ the current tenant.
 
 ## Health
 
-The bridge wraps its transport with `watchFederationTransport`, so sends, receives and acknowledgements show in `federation_transport` from `@absolutejs/secure-messaging-federation/health`. Signing, replay and refused envelopes show in that package's other checks, and the bridge failing as a whole shows in `messaging_delivery` from `@absolutejs/secure-messaging/health`.
+The bridge wraps its transport with `watchFederationTransport`, so sends, receives and acknowledgements show in `federation_transport` from `@absolutejs/secure-messaging-federation/health`. Lookups through your `directory` (usually your database) show in `federation_directory` (federation 0.1.5 or later), so a broken directory fails health instead of hiding behind the transport. Signing, replay and refused envelopes show in that package's other checks, and the bridge failing as a whole shows in `messaging_delivery` from `@absolutejs/secure-messaging/health`.
 
 ## Protocol position
 

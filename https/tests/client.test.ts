@@ -2,6 +2,7 @@ import { X509Certificate } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { federationFailureKind } from "@absolutejs/secure-messaging-federation/health";
 import { describe, expect, test } from "bun:test";
 import {
   createNodeMutualTlsFederationClient,
@@ -244,23 +245,42 @@ describe("Node mutual-TLS federation client", () => {
         type: "request",
         url: HTTPS_FEDERATION_MESSAGES_PATH,
       });
-      await expect(
-        client.request({
+      const mismatch = await client
+        .request({
           headers: {},
           method: "GET",
           path: "/",
           peer: { ...peer, certificateFingerprintsSha256: ["AA"] },
-        }),
-      ).rejects.toThrow("Every federation HTTPS address failed");
-      await expect(
-        createNodeMutualTlsFederationClient({
-          ca: material.ca,
-          certificate: material.clientCertificate,
-          key: material.clientPrivateKey,
-          maximumResponseBytes: MAXIMUM_RESPONSE_BYTES,
-          requestTimeoutMs: REQUEST_TIMEOUT_MS,
-        }).request({ headers: {}, method: "GET", path: "/", peer }),
-      ).rejects.toThrow("address policy rejected");
+        })
+        .catch((error: unknown) => error);
+      expect(mismatch).toBeInstanceOf(Error);
+      expect((mismatch as Error).message).toContain(
+        "Every federation HTTPS address failed",
+      );
+      // Read through the race's AggregateError to the pin mismatch.
+      expect(federationFailureKind(mismatch)).toBe("authentication");
+      const refused = await createNodeMutualTlsFederationClient({
+        ca: material.ca,
+        certificate: material.clientCertificate,
+        key: material.clientPrivateKey,
+        maximumResponseBytes: MAXIMUM_RESPONSE_BYTES,
+        requestTimeoutMs: REQUEST_TIMEOUT_MS,
+      })
+        .request({ headers: {}, method: "GET", path: "/", peer })
+        .catch((error: unknown) => error);
+      expect((refused as Error).message).toContain("address policy rejected");
+      expect(federationFailureKind(refused)).toBe("policy");
+      const started = Date.now();
+      const dripped = await client
+        .request({
+          headers: {},
+          method: "GET",
+          path: "/drip",
+          peer: { ...peer, addresses: ["127.0.0.1"] },
+        })
+        .catch((error: unknown) => error);
+      expect(Date.now() - started).toBeLessThan(REQUEST_TIMEOUT_MS * 3);
+      expect(federationFailureKind(dripped)).toBe("timeout");
     } finally {
       child.kill();
       await child.exited;

@@ -90,7 +90,10 @@ const requestAddress = (
               pins.length > 0 &&
               !pins.includes(normalizeFingerprint(certificate.fingerprint256))
             )
-              return new Error("Federation HTTPS certificate pin mismatch.");
+              return Object.assign(
+                new Error("Federation HTTPS certificate pin mismatch."),
+                { federationFailure: "authentication" },
+              );
             authenticatedCertificateFingerprintSha256 = normalizeFingerprint(
               certificate.fingerprint256,
             );
@@ -128,7 +131,12 @@ const requestAddress = (
           });
           response.on("end", () => {
             if (authenticatedCertificateFingerprintSha256 === undefined) {
-              reject(new Error("Federation HTTPS peer certificate is absent."));
+              reject(
+                Object.assign(
+                  new Error("Federation HTTPS peer certificate is absent."),
+                  { federationFailure: "authentication" },
+                ),
+              );
               return;
             }
             const headers: Record<string, string> = {};
@@ -145,9 +153,18 @@ const requestAddress = (
           });
         },
       );
-      request.setTimeout(options.requestTimeoutMs, () =>
-        request.destroy(new Error("Federation HTTPS request timed out.")),
-      );
+      const timedOut = () => {
+        const error = new Error("Federation HTTPS request timed out.");
+        error.name = "TimeoutError";
+        request.destroy(error);
+      };
+      // The socket timeout only notices silence: a peer that drips a byte at
+      // a time would hold the request until the size limit. This one bounds
+      // the whole request.
+      const deadline = setTimeout(timedOut, options.requestTimeoutMs);
+      deadline.unref?.();
+      request.on("close", () => clearTimeout(deadline));
+      request.setTimeout(options.requestTimeoutMs, timedOut);
       request.on("error", reject);
       if (input.body !== undefined) request.write(input.body);
       request.end();
@@ -200,7 +217,10 @@ export const createNodeMutualTlsFederationClient = (
             !isPublicFederationAddress(address)),
       )
     ) {
-      throw new Error("Federation HTTPS address policy rejected the peer.");
+      throw Object.assign(
+        new Error("Federation HTTPS address policy rejected the peer."),
+        { federationFailure: "policy" },
+      );
     }
     const controllers = addresses.map(() => new AbortController());
     try {
@@ -221,9 +241,23 @@ export const createNodeMutualTlsFederationClient = (
         ),
       );
     } catch (error) {
-      throw new Error("Every federation HTTPS address failed.", {
-        cause: error,
-      });
+      // An address that reached the peer and was refused (a pin mismatch, a
+      // missing certificate) says more than the ones that never connected,
+      // whatever order the race listed them in.
+      const reached =
+        error instanceof AggregateError
+          ? error.errors
+              .map((each: unknown) =>
+                each instanceof Object
+                  ? Reflect.get(each, "federationFailure")
+                  : undefined,
+              )
+              .find((kind): kind is string => typeof kind === "string")
+          : undefined;
+      throw Object.assign(
+        new Error("Every federation HTTPS address failed.", { cause: error }),
+        reached === undefined ? {} : { federationFailure: reached },
+      );
     } finally {
       for (const controller of controllers)
         controller.abort(new Error("Federation HTTPS race settled."));
@@ -263,12 +297,21 @@ export const discoverFederationHttpsPeer = async (input: {
     path: HTTPS_FEDERATION_WELL_KNOWN_PATH,
     peer: bootstrap,
   });
+  // The peer's status goes with the error, so a refusal (401, 403), a peer
+  // that is down (5xx) and one limiting requests (429) each say so.
+  if (response.status !== 200)
+    throw Object.assign(
+      new Error("Federation HTTPS discovery response is invalid."),
+      { status: response.status },
+    );
   if (
-    response.status !== 200 ||
     response.headers["content-type"]?.split(";", 1)[0]?.trim() !==
-      "application/absolutejs-federation-advertisement+json"
+    "application/absolutejs-federation-advertisement+json"
   )
-    throw new Error("Federation HTTPS discovery response is invalid.");
+    throw Object.assign(
+      new Error("Federation HTTPS discovery response is invalid."),
+      { federationFailure: "invalid" },
+    );
   const advertisement = decodeFederationHttpsAdvertisement(response.body, {
     expectedDomain: input.domain,
     maximumBytes: input.maximumAdvertisementBytes,
@@ -281,7 +324,10 @@ export const discoverFederationHttpsPeer = async (input: {
       response.certificateFingerprintSha256,
     )
   )
-    throw new Error("Discovery did not pin the authenticated TLS certificate.");
+    throw Object.assign(
+      new Error("Discovery did not pin the authenticated TLS certificate."),
+      { federationFailure: "authentication" },
+    );
   return Object.freeze({
     ...advertisement,
     addresses: Object.freeze([...input.addresses]),

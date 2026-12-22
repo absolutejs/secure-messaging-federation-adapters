@@ -70,7 +70,13 @@ export const createHttpsFederationTransportAdapter = (input: {
         peer,
       });
       if (response.status !== 202 || response.body.length !== 0)
-        throw new Error("Federation HTTPS peer did not accept the batch.");
+        throw Object.assign(
+          new Error("Federation HTTPS peer did not accept the batch."),
+          // A 202 with a body breaks the contract; any other status says why.
+          response.status === 202
+            ? { federationFailure: "invalid" }
+            : { status: response.status },
+        );
     }
   },
 });

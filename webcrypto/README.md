@@ -13,3 +13,11 @@ Evidence is encrypted at the endpoint directly to the chosen moderation public
 key. The report ID, alleged sender, selected message IDs, authorization, recipient
 key ID, and format version are authenticated as AES-GCM AAD. This provider emits
 `receiver-asserted`; it does not implement or claim cryptographic message franking.
+
+## Health
+
+A key with the wrong algorithm, curve or usage throws an error carrying the
+`invalid` hint for `@absolutejs/secure-messaging-federation/health`. That
+includes a key your `resolvePublicKey` returns: verification throws rather than
+answering "doesn't verify", because a wrong key in your directory is your
+mistake, not the peer's.

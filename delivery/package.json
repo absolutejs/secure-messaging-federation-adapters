@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-messaging-federation-delivery",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "DeliveryService bridge from AbsoluteJS secure messaging to authenticated federation transports.",
   "type": "module",
   "license": "Apache-2.0",
@@ -42,7 +42,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts src/manifest.ts --outdir dist --root src --sourcemap --target=browser --external @absolutejs/e2ee --external @absolutejs/secure-messaging-federation --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --project tsconfig.build.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build src/index.ts src/manifest.ts --outdir dist --root src --sourcemap --target=browser --external @absolutejs/e2ee --external @absolutejs/secure-messaging-federation --external '@absolutejs/secure-messaging-federation/*' --external @absolutejs/manifest --external typebox --external 'typebox/*' && tsc --project tsconfig.build.json && absolute-manifest emit",
     "check:package": "bun run format:check && bun run typecheck && bun run test && bun run build && bun run verify-package && absolute-changelog check",
     "format:check": "prettier --check \"./**/*.{ts,json,md}\"",
     "release": "bun run check:package && npm publish --access public",
@@ -57,14 +57,14 @@
   },
   "peerDependencies": {
     "@absolutejs/e2ee": ">=0.8.1 <0.9",
-    "@absolutejs/secure-messaging-federation": ">=0.1.2 <0.2"
+    "@absolutejs/secure-messaging-federation": ">=0.1.5 <0.2"
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.10.0",
     "@absolutejs/e2ee": "0.8.1",
     "@absolutejs/e2ee-mls": "0.6.0",
     "@absolutejs/secure-messaging": "0.6.2",
-    "@absolutejs/secure-messaging-federation": "0.1.2",
+    "@absolutejs/secure-messaging-federation": "0.1.5",
     "@types/bun": "^1.3.14",
     "prettier": "^3.9.0",
     "typescript": "^5.9.0"
