@@ -516,3 +516,44 @@ test("records the transport for federation health", async () => {
   expect(result?.observed?.failing).toEqual(["send"]);
   clearFederationHealthLog();
 });
+
+test("records the route directory for federation health", async () => {
+  clearFederationHealthLog();
+  const memory = network();
+  const alice = createFederatedDeliveryService({
+    directory: {
+      ...directory("alice.example", "bob-laptop", []),
+      resolveOutboundRoute: async () => {
+        throw Object.assign(new Error("Connection terminated"), {
+          code: "57P01",
+        });
+      },
+    },
+    limits,
+    localDomain: "alice.example",
+    maximumMessagesPerReceive: 10,
+    now: () => now,
+    replayStore: replayStore(),
+    signatureProvider: signatures,
+    transport: memory.transport("alice.example"),
+  });
+  for (const id of ["message-1", "message-2", "message-3"])
+    await expect(
+      alice.send([
+        {
+          bytes: Uint8Array.of(1),
+          conversationId: "c_7gsC1fWaQWqvPYxV",
+          id,
+          kind: "application",
+          recipientDeviceId: "bob-laptop",
+        },
+      ]),
+    ).rejects.toThrow();
+  const check = createFederationHealthChecks({ graceMs: 0 }).find(
+    (entry) => entry.name === "federation_directory",
+  );
+  const result = await check?.check();
+  expect(result?.status).toBe("fail");
+  expect(result?.observed?.failing).toEqual(["resolveOutboundRoute"]);
+  clearFederationHealthLog();
+});

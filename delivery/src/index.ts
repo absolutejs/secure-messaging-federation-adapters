@@ -15,6 +15,7 @@ import {
   type FederationSignatureProvider,
   type FederationTransportAdapter,
 } from "@absolutejs/secure-messaging-federation";
+import { watchFederationCalls } from "@absolutejs/secure-messaging-federation/health";
 
 export const SECURE_MESSAGING_FEDERATION_CONTENT_TYPE =
   "application/absolute-secure-message" as const;
@@ -79,6 +80,9 @@ export const createFederatedDeliveryService = (input: {
 }): DeliveryService => {
   // Recorded for @absolutejs/secure-messaging-federation/health.
   const transport = watchFederationTransport(input.transport);
+  // The app's own route and session lookups (usually its database), so a
+  // broken directory isn't mistaken for a peer that stopped answering.
+  const directory = watchFederationCalls("directory", input.directory);
   return {
     acknowledge: async ({ cursor }) =>
       transport.acknowledge({
@@ -98,7 +102,7 @@ export const createFederatedDeliveryService = (input: {
       const messages: DeliveryMessage[] = [];
       for (const signed of batch.messages) {
         const envelope = signed.envelope;
-        const inboundSession = await input.directory.resolveInboundSession({
+        const inboundSession = await directory.resolveInboundSession({
           originDomain: envelope.originDomain,
           routeId: envelope.routeId,
           sessionId: envelope.sessionId,
@@ -117,8 +121,7 @@ export const createFederatedDeliveryService = (input: {
           signatureProvider: input.signatureProvider,
           signed,
         });
-        const route =
-          await input.directory.resolveVerifiedInboundRoute(verified);
+        const route = await directory.resolveVerifiedInboundRoute(verified);
         if (route === undefined)
           throw new Error("Verified federation route is not configured.");
         messages.push(
@@ -142,7 +145,7 @@ export const createFederatedDeliveryService = (input: {
       if (messages.length === 0) return;
       const signed = await Promise.all(
         messages.map(async (message) => {
-          const route = await input.directory.resolveOutboundRoute(message);
+          const route = await directory.resolveOutboundRoute(message);
           if (route === undefined)
             throw new Error(
               "Federation route is not configured for the message.",

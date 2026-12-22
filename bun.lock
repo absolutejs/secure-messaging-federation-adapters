@@ -20,14 +20,14 @@
         "@absolutejs/e2ee": "0.8.1",
         "@absolutejs/e2ee-mls": "0.6.0",
         "@absolutejs/secure-messaging": "0.6.2",
-        "@absolutejs/secure-messaging-federation": "0.1.2",
+        "@absolutejs/secure-messaging-federation": "0.1.5",
         "@types/bun": "^1.3.14",
         "prettier": "^3.9.0",
         "typescript": "^5.9.0",
       },
       "peerDependencies": {
         "@absolutejs/e2ee": ">=0.8.1 <0.9",
-        "@absolutejs/secure-messaging-federation": ">=0.1.2 <0.2",
+        "@absolutejs/secure-messaging-federation": ">=0.1.5 <0.2",
       },
     },
     "https": {
@@ -39,13 +39,13 @@
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
-        "@absolutejs/secure-messaging-federation": "0.1.1",
+        "@absolutejs/secure-messaging-federation": "0.1.5",
         "@types/bun": "^1.3.14",
         "prettier": "^3.9.0",
         "typescript": "^5.9.0",
       },
       "peerDependencies": {
-        "@absolutejs/secure-messaging-federation": ">=0.1.1 <0.2",
+        "@absolutejs/secure-messaging-federation": ">=0.1.4 <0.2",
       },
     },
     "mimi": {
@@ -75,13 +75,13 @@
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
-        "@absolutejs/secure-messaging-federation": "0.1.1",
+        "@absolutejs/secure-messaging-federation": "0.1.5",
         "@types/bun": "^1.3.14",
         "prettier": "^3.9.0",
         "typescript": "^5.9.0",
       },
       "peerDependencies": {
-        "@absolutejs/secure-messaging-federation": ">=0.1.1 <0.2",
+        "@absolutejs/secure-messaging-federation": ">=0.1.4 <0.2",
       },
     },
   },
@@ -96,7 +96,7 @@
 
     "@absolutejs/secure-messaging": ["@absolutejs/secure-messaging@0.6.2", "", { "dependencies": { "@absolutejs/e2ee": "0.8.1", "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-+QyPqIdwiYROiab7KZ64R5qMOpu/blmvFy5ZxGx0LD4aqtDyQ1m1Zitf+tBsgVUhG3bi9nnGagwU754Xe3ZATQ=="],
 
-    "@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-kBSy0GXoa3Sb/oXzMWEC777bVeS1KdNZzptMIIS4Goaq+kmTPgjSjzi9OWGDI9u+2RilvZLmIXOuifG64C0CqA=="],
+    "@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.5", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-f4CD3elISf+HHVZIcr/fxy9OMCcfg0FNhaj5tt/ar8L/yHpsADQWM5UmNfn7Z9lzDFyOW95SY8Gu6p62sTI0Zg=="],
 
     "@absolutejs/secure-messaging-federation-delivery": ["@absolutejs/secure-messaging-federation-delivery@workspace:delivery"],
 
@@ -130,10 +130,6 @@
 
     "undici-types": ["undici-types@8.3.0", "", {}, "sha512-j375ScV60dom+YkPFIfTLcOiPxkN/buHz5GobjLhixFuANaNs3C9l4GmrWqejgXWJ7BbJcFYpTEUkS1Ge8bpZQ=="],
 
-    "@absolutejs/secure-messaging-federation-https/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
-
     "@absolutejs/secure-messaging-federation-mimi/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
-
-    "@absolutejs/secure-messaging-federation-webcrypto/@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.1.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-f3pMu/HUHxNwHVzDH2jouA90SLTXie/dtdd/D6ELVRGzLHBevJqqr9a3kHWzNkOGfxpx6PdEaDzD7woVHGZjTg=="],
   }
 }

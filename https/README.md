@@ -26,3 +26,21 @@ wire interoperability. MIMI tracking remains in the revision-pinned adapter.
 Address ordering and staggered connection attempts follow the operational model
 in [RFC 8305](https://www.rfc-editor.org/rfc/rfc8305.html) without performing a
 second DNS lookup or weakening certificate identity checks.
+
+## Timeouts and health
+
+`requestTimeoutMs` bounds the whole request, not only silence on the socket: a
+peer that answers a byte at a time can't hold a request open until the size
+limit.
+
+Failures carry what `@absolutejs/secure-messaging-federation/health` needs to
+classify them:
+
+- a peer's refusal keeps its HTTP status (401 and 403 are credentials, 429 is
+  busy, 5xx is down);
+- a certificate that doesn't match the pins is `authentication`;
+- an address the policy refuses is `policy`;
+- a response that breaks the protocol is `invalid`.
+
+When one address reached the peer and was refused while others never connected,
+the refusal is reported, not the unreachable addresses.

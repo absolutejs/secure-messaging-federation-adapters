@@ -25,6 +25,14 @@ const server = createServer(
         url: request.url,
       }),
     );
+    if (request.url === "/drip") {
+      // A byte every 200 ms, forever: never silent long enough for a socket
+      // timeout, so only a deadline on the whole request ends it.
+      response.writeHead(200, { "content-type": "text/plain" });
+      const timer = setInterval(() => response.write("."), 200);
+      response.on("close", () => clearInterval(timer));
+      return;
+    }
     response.writeHead(202, { "content-length": "0" });
     response.end();
   },

@@ -1,3 +1,4 @@
+import { federationFailureKind } from "@absolutejs/secure-messaging-federation/health";
 import { describe, expect, test } from "bun:test";
 import {
   createWebCryptoFederationAbuseEvidenceProvider,
@@ -121,5 +122,46 @@ describe("federation Web Crypto providers", () => {
       }),
     ).rejects.toThrow();
     expect(sealed.senderAuthenticity).toBe("receiver-asserted");
+  });
+
+  test("a resolver that returns the wrong kind of key is our mistake, not a bad signature", async () => {
+    const signing = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign", "verify"],
+    );
+    const wrong = await crypto.subtle.generateKey(
+      {
+        hash: "SHA-256",
+        modulusLength: 2048,
+        name: "RSA-OAEP",
+        publicExponent: new Uint8Array([1, 0, 1]),
+      },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    const provider = createWebCryptoFederationSignatureProvider({
+      keyId: "key-1",
+      localDomain: "alice.example",
+      privateKey: signing.privateKey,
+      resolvePublicKey: async () => wrong.publicKey,
+    });
+    const payload = text.encode("transcript");
+    const signature = await provider.sign({
+      destinationDomain: "bob.example",
+      payload,
+      purpose: "federation-transcript",
+    });
+    const failed = await provider
+      .verify({
+        destinationDomain: "bob.example",
+        expectedDomain: "alice.example",
+        payload,
+        purpose: "federation-transcript",
+        signature,
+      })
+      .catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(Error);
+    expect(federationFailureKind(failed)).toBe("invalid");
   });
 });
