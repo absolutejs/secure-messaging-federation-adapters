@@ -1,3 +1,7 @@
+import {
+  createMessagingDirectory,
+  createSyntheticEnrollmentStore,
+} from "@absolutejs/secure-messaging";
 import { capture } from "./capture";
 import type { FederationDeliveryJournal } from "../src";
 function fixtureJournal(
@@ -416,18 +420,29 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     deviceId: "bob-laptop",
     identityId: "bob",
   });
-  const keyPackages = new Map<string, E2EEKeyPackage>();
-  const keyPackageDirectory: KeyPackageDirectory = {
-    claim: async (identityId) => {
-      const keyPackage = keyPackages.get(identityId);
-      keyPackages.delete(identityId);
-      return keyPackage;
-    },
-    publish: async (keyPackage) => {
-      keyPackages.set(keyPackage.credential.identityId, keyPackage);
-    },
-    remove: async () => undefined,
+  const directoryStore = createSyntheticEnrollmentStore();
+  const enroll = async (credential: typeof aliceCredential) => {
+    const directory = createMessagingDirectory({
+      tenantId: "test",
+      actor: {
+        identityId: credential.identityId,
+        deviceId: credential.deviceId,
+        revision: 1,
+      },
+      store: directoryStore,
+      synthetic: true,
+      authority: {
+        authorize: async () => true,
+        verifyEnrollment: async () => true,
+        verifyPackage: async () => true,
+        approve: async () => crypto.randomUUID(),
+      },
+    });
+    await directory.enroll(credential, 1, "fixture");
+    return directory;
   };
+  const aliceDirectory = await enroll(aliceCredential),
+    bobDirectory = await enroll(bobCredential);
   const memory = network();
   const aliceDelivery = createFederatedDeliveryService({
     directory: directory("alice.example", "bob-laptop", []),
@@ -460,7 +475,8 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
   let id = 0;
   const common = {
     idFactory: () => `membership-${id++}`,
-    keyPackageDirectory,
+    enrollmentRevision: 1,
+    syntheticDirectory: true as const,
     membershipPolicy: {
       authorize: () => true,
       reviewInvitation: () => "accept" as const,
@@ -478,6 +494,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     ...common,
     delivery: aliceDelivery,
     deviceCredential: aliceCredential,
+    keyPackageDirectory: aliceDirectory,
     provider: aliceProvider,
     lifecycle: {
       authorize: async () => true,
@@ -495,6 +512,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     ...common,
     delivery: bobDelivery,
     deviceCredential: bobCredential,
+    keyPackageDirectory: bobDirectory,
     provider: bobProvider,
     lifecycle: {
       authorize: async () => true,
@@ -514,6 +532,8 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
   expect(
     (
       await alice.invite({
+        deviceId: "bob-laptop",
+        enrollmentRevision: 1,
         conversationId: "c_7gsC1fWaQWqvPYxV",
         identityId: "bob",
         ttlMs: 30_000,
@@ -555,11 +575,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
   const allOuter = [...memory.queues.values()].flat();
   expect(allOuter.length).toBe(0);
 });
-import type {
-  AuthenticationService,
-  E2EEKeyPackage,
-  KeyPackageDirectory,
-} from "@absolutejs/e2ee";
+import type { AuthenticationService } from "@absolutejs/e2ee";
 import {
   createMlsMessagingProvider,
   type MlsStateProtection,
