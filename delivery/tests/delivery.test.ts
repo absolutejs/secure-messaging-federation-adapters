@@ -1,13 +1,16 @@
 import { capture } from "./capture";
 import type { FederationDeliveryJournal } from "../src";
-function fixtureJournal(): FederationDeliveryJournal {
+function fixtureJournal(
+  localDomain = "alice.example",
+): FederationDeliveryJournal {
   const entries = new Map<
     string,
     { binding: string; value: SignedFederationEnvelope }
   >();
   return {
     tenantId: "test",
-    deviceId: "fixture",
+    localDomain,
+    deviceId: localDomain === "alice.example" ? "alice-phone" : "bob-laptop",
     durable: true,
     async loadOrCreate(key, binding, create) {
       const value = entries.get(key)?.value ?? (await create());
@@ -20,7 +23,7 @@ function fixtureJournal(): FederationDeliveryJournal {
 }
 import type {
   FederationLimits,
-  FederationReplayStore,
+  FederationInbox,
   FederationSession,
   FederationSignatureProvider,
   FederationTransportAdapter,
@@ -77,18 +80,6 @@ const signatures: FederationSignatureProvider = {
   verify: async ({ payload, signature }) => equal(payload, signature.signature),
 };
 
-const replayStore = (): FederationReplayStore => {
-  const claimed = new Set<string>();
-  return {
-    claim: async ({ id, originDomain, sessionId }) => {
-      const key = `${originDomain}:${sessionId}:${id}`;
-      if (claimed.has(key)) return "duplicate";
-      claimed.add(key);
-      return "claimed";
-    },
-  };
-};
-
 const network = () => {
   const queues = new Map<string, SignedFederationEnvelope[]>();
   const transport = (localDomain: string): FederationTransportAdapter => ({
@@ -111,6 +102,40 @@ const network = () => {
   return { queues, transport };
 };
 
+const fixtureInbox = (
+  memory: ReturnType<typeof network>,
+  localDomain: string,
+): FederationInbox => {
+  const delivery = memory.transport(localDomain);
+  let active: string | undefined;
+  return {
+    ...fixtureJournal(localDomain),
+    enqueue: async () => "accepted",
+    lease: async (maximum) => {
+      if (active) return;
+      const b = await delivery.receive({
+        localDomain,
+        maximumMessages: maximum,
+      });
+      if (!b.messages.length) return;
+      active = b.cursor!;
+      return {
+        conversationId: "c_7gsC1fWaQWqvPYxV",
+        cursor: active,
+        messages: b.messages,
+      };
+    },
+    assertCurrent: async (cursor) => {
+      if (cursor !== active) throw Error("stale");
+    },
+    quarantine: async () => {},
+    acknowledge: async (cursor) => {
+      if (cursor !== active) throw Error("stale");
+      await delivery.acknowledge({ cursor, localDomain });
+      active = undefined;
+    },
+  };
+};
 const directory = (
   localDomain: string,
   remoteDeviceId: string,
@@ -276,13 +301,13 @@ test("bridges an opaque protected frame and authenticates before app routing", a
     localDomain: "alice.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "alice.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("alice.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("alice.example"),
   });
   const bob = createFederatedDeliveryService({
     directory: directory("bob.example", "alice-phone", bobEvents),
@@ -290,13 +315,13 @@ test("bridges an opaque protected frame and authenticates before app routing", a
     localDomain: "bob.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "bob.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("bob.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("bob.example"),
   });
   const protectedFrame = crypto.getRandomValues(new Uint8Array(128));
   await alice.send([
@@ -314,7 +339,7 @@ test("bridges an opaque protected frame and authenticates before app routing", a
   expect(outer?.routeId).not.toBe("c_7gsC1fWaQWqvPYxV");
   expect(bobEvents).toEqual([]);
   const received = await bob.receive({ deviceId: "bob-laptop" });
-  expect(bobEvents).toEqual(["session", "route"]);
+  expect(bobEvents).toEqual(["session", "route", "session"]);
   expect(received.messages[0]?.conversationId).toBe("c_7gsC1fWaQWqvPYxV");
   expect(received.messages[0]?.bytes).toEqual(protectedFrame);
   if (received.cursor === undefined) throw new Error("Missing cursor.");
@@ -331,13 +356,13 @@ test("never resolves application routing for an invalid signature", async () => 
     localDomain: "alice.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "alice.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("alice.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("alice.example"),
   });
   await alice.send([
     {
@@ -359,13 +384,13 @@ test("never resolves application routing for an invalid signature", async () => 
     localDomain: "bob.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "bob.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("bob.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("bob.example"),
   });
   await expect(bob.receive({ deviceId: "bob-laptop" })).rejects.toThrow(
     "signature",
@@ -410,13 +435,13 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     localDomain: "alice.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "alice.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("alice.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("alice.example"),
   });
   const bobDelivery = createFederatedDeliveryService({
     directory: directory("bob.example", "alice-phone", []),
@@ -424,13 +449,13 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     localDomain: "bob.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "bob.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("bob.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("bob.example"),
   });
   let id = 0;
   const common = {
@@ -546,9 +571,9 @@ test("records the transport for federation health", async () => {
     localDomain: "alice.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "alice.example"),
     signatureProvider: signatures,
-    journal: fixtureJournal(),
+    journal: fixtureJournal("alice.example"),
     transport: {
       ...failing,
       durableDeduplication: true,
@@ -596,13 +621,13 @@ test("records the route directory for federation health", async () => {
     localDomain: "alice.example",
     maximumMessagesPerReceive: 10,
     now: () => now,
-    replayStore: replayStore(),
+    inbox: fixtureInbox(memory, "alice.example"),
     signatureProvider: signatures,
     transport: {
       ...memory.transport("alice.example"),
       durableDeduplication: true,
     },
-    journal: fixtureJournal(),
+    journal: fixtureJournal("alice.example"),
   });
   for (const id of ["message-1", "message-2", "message-3"])
     await expect(
@@ -626,7 +651,8 @@ test("records the route directory for federation health", async () => {
 });
 
 test("lost acknowledgement reuses exact signed envelope across restart", async () => {
-  const journal = fixtureJournal(),
+  const memory = network(),
+    journal = fixtureJournal(),
     seen: SignedFederationEnvelope[] = [];
   let clock = now;
   const service = () =>
@@ -636,7 +662,7 @@ test("lost acknowledgement reuses exact signed envelope across restart", async (
       localDomain: "alice.example",
       maximumMessagesPerReceive: 10,
       now: () => clock,
-      replayStore: replayStore(),
+      inbox: fixtureInbox(memory, "alice.example"),
       signatureProvider: signatures,
       journal,
       transport: {
@@ -662,4 +688,66 @@ test("lost acknowledgement reuses exact signed envelope across restart", async (
   msg.bytes[0] = 1;
   await expect(service().send([msg])).rejects.toThrow();
   expect(seen.length).toBe(2);
+});
+
+test("revocation during verified routing quarantines before delivery and foreign devices cannot acknowledge", async () => {
+  const memory = network();
+  let revoked = false,
+    holds = 0;
+  const domain = "bob.example";
+  const route = directory(domain, "alice-phone", []);
+  const inbox = fixtureInbox(memory, domain);
+  const make = (name: string) =>
+    createFederatedDeliveryService({
+      localDomain: name,
+      limits,
+      now: () => now,
+      maximumMessagesPerReceive: 10,
+      signatureProvider: signatures,
+      transport: { ...memory.transport(name), durableDeduplication: true },
+      journal: fixtureJournal(name),
+      inbox:
+        name === domain
+          ? {
+              ...inbox,
+              quarantine: async () => {
+                holds++;
+              },
+            }
+          : fixtureInbox(memory, name),
+      directory:
+        name === domain
+          ? {
+              ...route,
+              resolveInboundSession: async (i) =>
+                revoked ? undefined : route.resolveInboundSession(i),
+              resolveVerifiedInboundRoute: async (e) => {
+                revoked = true;
+                return route.resolveVerifiedInboundRoute(e);
+              },
+            }
+          : directory(name, "bob-laptop", []),
+    });
+  const receiver = make(domain);
+  await make("alice.example").send([
+    {
+      id: "test",
+      kind: "application",
+      bytes: Uint8Array.of(42),
+      conversationId: "c_7gsC1fWaQWqvPYxV",
+      recipientDeviceId: "bob-laptop",
+    },
+  ]);
+  await expect(
+    receiver.acknowledge({ deviceId: "bob-laptop", cursor: "unknown" }),
+  ).rejects.toThrow();
+  await expect(receiver.receive({ deviceId: "alice-phone" })).rejects.toThrow();
+  await expect(receiver.receive({ deviceId: "bob-laptop" })).rejects.toThrow();
+  expect(holds).toBe(1);
+  await expect(
+    receiver.acknowledge({
+      deviceId: "alice-phone",
+      cursor: "cursor:bob.example",
+    }),
+  ).rejects.toThrow();
 });

@@ -6,6 +6,24 @@
 			"changes": [
 				{
 					"kind": "breaking",
+					"summary": "Require scoped inbox leases and revalidate current sessions before delivery.",
+					"migration": {
+						"instruction": "Provide a durable inbox alongside a matching outgoing journal. Retire the one-shot replay store from the bridge.",
+						"manual": true
+					},
+					"symbols": [
+						"createFederatedDeliveryService",
+						"FederationDeliveryJournal"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.2.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "breaking",
 					"summary": "Persist the original signed envelope and require durable transport deduplication.",
 					"migration": {
 						"instruction": "Provide a tenant and device scoped journal and a transport that rejects conflicting retries.",

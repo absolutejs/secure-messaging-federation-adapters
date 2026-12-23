@@ -30,7 +30,7 @@ const delivery = createFederatedDeliveryService({
   limits,
   localDomain: "alice.example",
   maximumMessagesPerReceive: 100,
-  replayStore,
+  inbox,
   signatureProvider,
   journal,
   transport,
@@ -43,7 +43,7 @@ the current tenant.
 
 ## Health
 
-The bridge wraps its transport with `watchFederationTransport`, so sends, receives and acknowledgements show in `federation_transport` from `@absolutejs/secure-messaging-federation/health`. Lookups through your `directory` (usually your database) show in `federation_directory` (federation 0.1.5 or later), so a broken directory fails health instead of hiding behind the transport. Signing, replay and refused envelopes show in that package's other checks, and the bridge failing as a whole shows in `messaging_delivery` from `@absolutejs/secure-messaging/health`.
+The bridge wraps its transport with `watchFederationTransport`, so outbound sends show in `federation_transport` from `@absolutejs/secure-messaging-federation/health`. Lookups through your `directory` (usually your database) show in `federation_directory` (federation 0.1.5 or later), so a broken directory fails health instead of hiding behind the transport. Signing, replay and refused envelopes show in that package's other checks, and the bridge failing as a whole shows in `messaging_delivery` from `@absolutejs/secure-messaging/health`.
 
 ## Protocol position
 
@@ -51,6 +51,10 @@ This package is an AbsoluteJS bridge, not a claim of independent MIMI
 interoperability. Use the revision-pinned MIMI adapter for experiments with the
 active Internet-Drafts and the HTTPS adapter for the hardened network hop.
 
-## Migration to 0.1
+## Historical migration to 0.1
 
 Stop old writers and review pending traffic offline. Supply journal with durable true, verified tenantId and deviceId, and transactional loadOrCreate(key, binding, create). Store the first signed result before sending, preserve bytes and timestamps, reject changed bindings, and return the committed winner on races. Keep fences past every retry. The transport must guarantee durableDeduplication, atomically accepting identical signed envelopes once and rejecting conflicts. A restart must never sign a replacement after a lost acknowledgement. Continue to verify inbound sessions and enforce route permissions. Use the Secure Messaging 0.8 delivery guard at the application boundary.
+
+## Migration to 0.2
+
+Replace replayStore with inbox from createPostgresFederationStore. Supply its journal under the same verified tenantId, deviceId and localDomain. Reconcile old leases and receipts before switching. Keep the original transport deduplication guarantee. Upgrade HTTPS peers together. Receive ignores legacy cursor hints and leases one committed queue batch. Acknowledge the returned cursor with the same device only after committing application work. A failed application commit waits for lease expiry. Require the protected handler ledger for writes. Session and route lookup must consult current permissions on every call. A revoked or mismatched route blocks that conversation. Review pending holds on the server.

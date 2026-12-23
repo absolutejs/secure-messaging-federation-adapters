@@ -6,12 +6,13 @@ import type {
 import {
   FEDERATION_CONTRACT,
   signFederationEnvelope,
-  verifyFederationEnvelope,
+  authenticateFederationEnvelope,
   watchFederationTransport,
   type SignedFederationEnvelope,
   type FederationEnvelope,
   type FederationLimits,
-  type FederationReplayStore,
+  type FederationInbox,
+  type FederationJournal,
   type FederationSession,
   type FederationSignatureProvider,
   type FederationTransportAdapter,
@@ -69,17 +70,7 @@ const requireSession = (
     );
 };
 
-export type FederationDeliveryJournal = {
-  durable: true;
-  tenantId: string;
-  deviceId: string;
-  /** Atomically retain the first envelope for key and reject a changed binding. */
-  loadOrCreate(
-    key: string,
-    binding: string,
-    create: () => Promise<SignedFederationEnvelope>,
-  ): Promise<SignedFederationEnvelope>;
-};
+export type FederationDeliveryJournal = FederationJournal;
 const digest = async (bytes: Uint8Array) =>
   Array.from(
     new Uint8Array(
@@ -93,17 +84,31 @@ export const createFederatedDeliveryService = (input: {
   readonly localDomain: string;
   readonly maximumMessagesPerReceive: number;
   readonly now?: () => number;
-  readonly replayStore: FederationReplayStore;
+  readonly inbox: FederationInbox;
   readonly signatureProvider: FederationSignatureProvider;
   readonly transport: FederationTransportAdapter & {
     durableDeduplication: true;
   };
   readonly journal: FederationDeliveryJournal;
 }): DeliveryService & { durableDeduplication: true } => {
-  const { journal } = input;
+  const { journal, inbox } = input;
   if (
     input.transport?.durableDeduplication !== true ||
     journal?.durable !== true ||
+    inbox?.durable !== true ||
+    inbox.tenantId !== journal.tenantId ||
+    inbox.deviceId !== journal.deviceId ||
+    inbox.localDomain !== input.localDomain ||
+    journal.localDomain !== input.localDomain ||
+    !Number.isSafeInteger(input.maximumMessagesPerReceive) ||
+    input.maximumMessagesPerReceive < 1 ||
+    input.maximumMessagesPerReceive > input.limits.maximumMessagesPerBatch ||
+    [
+      inbox.acknowledge,
+      inbox.lease,
+      inbox.assertCurrent,
+      inbox.quarantine,
+    ].some((f) => typeof f !== "function") ||
     !journal.tenantId?.trim() ||
     !journal.deviceId?.trim() ||
     typeof journal.loadOrCreate !== "function"
@@ -118,68 +123,112 @@ export const createFederatedDeliveryService = (input: {
   const directory = watchFederationCalls("directory", input.directory);
   return {
     durableDeduplication: true,
-    acknowledge: async ({ cursor }) =>
-      transport.acknowledge({
-        cursor,
-        localDomain: input.localDomain,
-      }),
-    receive: async ({ value: cursor }) => {
-      const batch = await transport.receive({
-        ...(cursor === undefined ? {} : { cursor }),
-        localDomain: input.localDomain,
-        maximumMessages: input.maximumMessagesPerReceive,
-      });
-      if (batch.messages.length > input.maximumMessagesPerReceive)
-        throw new Error(
-          "Federation transport exceeded the receive batch limit.",
-        );
+    acknowledge: async ({ cursor, deviceId }) => {
+      if (deviceId !== journal.deviceId)
+        throw Error("Federation device mismatch");
+      await inbox.acknowledge(cursor);
+    },
+    receive: async ({ deviceId }) => {
+      if (deviceId !== journal.deviceId)
+        throw Error("Federation device mismatch");
+      const batch = structuredClone(
+        await inbox.lease(input.maximumMessagesPerReceive),
+      );
+      if (!batch) return { messages: [] };
+      if (
+        !batch.cursor ||
+        !batch.messages.length ||
+        batch.messages.length > input.maximumMessagesPerReceive
+      )
+        throw Error("Invalid leased batch");
       const messages: DeliveryMessage[] = [];
-      for (const signed of batch.messages) {
+      const clock = () => input.now?.() ?? Date.now();
+      for (const [index, signed] of batch.messages.entries()) {
         const envelope = signed.envelope;
-        const inboundSession = await directory.resolveInboundSession({
-          originDomain: envelope.originDomain,
-          routeId: envelope.routeId,
-          sessionId: envelope.sessionId,
-        });
-        if (inboundSession === undefined)
-          throw new Error(
-            "Federation session is not configured for this route.",
+        let reason: "expired" | "revoked" | "invalid" = "revoked";
+        try {
+          const resolve = () =>
+            directory.resolveInboundSession({
+              originDomain: envelope.originDomain,
+              routeId: envelope.routeId,
+              sessionId: envelope.sessionId,
+            });
+          const inbound = await resolve();
+          if (!inbound) throw Error();
+          requireSession(inbound.session, inbound.securityMode);
+          reason = "invalid";
+          const verified = await authenticateFederationEnvelope({
+            limits: input.limits,
+            localDomain: input.localDomain,
+            now: clock(),
+            session: inbound.session,
+            signatureProvider: input.signatureProvider,
+            signed,
+          });
+          reason = "revoked";
+          const route = await directory.resolveVerifiedInboundRoute(
+            structuredClone(verified),
           );
-        requireSession(inboundSession.session, inboundSession.securityMode);
-        const verified = await verifyFederationEnvelope({
-          limits: input.limits,
-          localDomain: input.localDomain,
-          now: input.now?.() ?? Date.now(),
-          replayStore: input.replayStore,
-          session: inboundSession.session,
-          signatureProvider: input.signatureProvider,
-          signed,
-        });
-        const route = await directory.resolveVerifiedInboundRoute(verified);
-        if (route === undefined)
-          throw new Error("Verified federation route is not configured.");
-        messages.push(
-          Object.freeze({
+          if (
+            !route ||
+            route.conversationId !== batch.conversationId ||
+            (route.recipientDeviceId !== undefined &&
+              route.recipientDeviceId !== deviceId)
+          )
+            throw Error();
+          const current = await resolve();
+          if (
+            !current ||
+            current.securityMode !== inbound.securityMode ||
+            current.session.sessionId !== envelope.sessionId ||
+            current.session.transcriptHash !== envelope.transcriptHash ||
+            current.session.expiresAt < envelope.expiresAt ||
+            current.session.initiatorDomain !==
+              inbound.session.initiatorDomain ||
+            current.session.responderDomain !== inbound.session.responderDomain
+          )
+            throw Error();
+          requireSession(current.session, current.securityMode);
+          messages.push({
             bytes: verified.payload,
-            conversationId: route.conversationId,
+            conversationId: batch.conversationId,
             id: verified.id,
             kind: verified.kind,
             ...(route.recipientDeviceId === undefined
               ? {}
               : { recipientDeviceId: route.recipientDeviceId }),
-          }),
-        );
+          });
+        } catch {
+          if (envelope.expiresAt <= clock()) reason = "expired";
+          await inbox.quarantine(batch.cursor, reason, index);
+          throw Error(
+            reason === "invalid"
+              ? "Federation signature or envelope invalid"
+              : "Federation delivery quarantined",
+          );
+        }
       }
-      return Object.freeze({
-        ...(batch.cursor === undefined ? {} : { cursor: batch.cursor }),
-        messages: Object.freeze(messages),
-      });
+      await inbox.assertCurrent(batch.cursor);
+      const at = clock(),
+        expired = batch.messages.findIndex(
+          (s) => !Number.isSafeInteger(at) || s.envelope.expiresAt <= at,
+        );
+      if (expired >= 0) {
+        await inbox.quarantine(batch.cursor, "expired", expired);
+        throw Error("Expired federation batch");
+      }
+      return { cursor: batch.cursor, messages };
     },
     send: async (messages) => {
       if (messages.length === 0) return;
+      if (messages.length > input.limits.maximumMessagesPerBatch)
+        throw Error("Federation batch too large");
+      const originals = structuredClone(messages);
       const signed = await Promise.all(
-        structuredClone(messages).map(async (message) => {
-          const route = await directory.resolveOutboundRoute(message);
+        originals.map(async (message) => {
+          const route = await directory.resolveOutboundRoute(
+            structuredClone(message),
+          );
           if (route === undefined)
             throw new Error(
               "Federation route is not configured for the message.",
@@ -241,6 +290,29 @@ export const createFederatedDeliveryService = (input: {
           return saved;
         }),
       );
+      for (const [i, { envelope: e }] of signed.entries()) {
+        const route = await directory.resolveOutboundRoute(
+          structuredClone(originals[i]!),
+        );
+        if (
+          !route ||
+          route.routeId !== e.routeId ||
+          route.session.sessionId !== e.sessionId ||
+          route.session.transcriptHash !== e.transcriptHash ||
+          !(route.expiresAt >= e.expiresAt) ||
+          !(route.session.expiresAt >= e.expiresAt) ||
+          ![
+            route.session.initiatorDomain,
+            route.session.responderDomain,
+          ].includes(e.destinationDomain) ||
+          ![
+            route.session.initiatorDomain,
+            route.session.responderDomain,
+          ].includes(e.originDomain)
+        )
+          throw Error("Federation route no longer authorized");
+        requireSession(route.session, route.securityMode);
+      }
       const at = input.now?.() ?? Date.now();
       if (
         !Number.isSafeInteger(at) ||

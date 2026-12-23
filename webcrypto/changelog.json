@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Support Federation 0.2 alongside the existing 0.1 peer range."
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.0.4"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "A public key of the wrong algorithm, curve or usage from resolvePublicKey throws (with the invalid health hint) instead of verifying as false, so a wrong key in the app's directory isn't reported as a peer's bad signature",
 					"symbols": [

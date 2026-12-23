@@ -181,7 +181,7 @@ const serverEvents = async function* (stream: ReadableStream<Uint8Array>) {
 };
 
 describe("Node mutual-TLS federation client", () => {
-  test("falls through pinned addresses and authenticates the winning socket", async () => {
+  test("uses one pinned POST address and authenticates the winning GET socket", async () => {
     const material = fixture();
     const child = Bun.spawn(
       ["node", new URL("./fixtures/mtls-server.mjs", import.meta.url).pathname],
@@ -225,12 +225,21 @@ describe("Node mutual-TLS federation client", () => {
         maximumResponseBytes: MAXIMUM_RESPONSE_BYTES,
         requestTimeoutMs: REQUEST_TIMEOUT_MS,
       });
+      await expect(
+        client.request({
+          body: Uint8Array.of(1),
+          headers: {},
+          method: "POST",
+          path: HTTPS_FEDERATION_MESSAGES_PATH,
+          peer,
+        }),
+      ).rejects.toThrow();
       const response = await client.request({
         body: Uint8Array.of(1, 2, 3),
         headers: { "content-type": "application/octet-stream" },
         method: "POST",
         path: HTTPS_FEDERATION_MESSAGES_PATH,
-        peer,
+        peer: { ...peer, addresses: ["127.0.0.1"] },
       });
       expect(response).toMatchObject({
         certificateFingerprintSha256: material.serverFingerprint,

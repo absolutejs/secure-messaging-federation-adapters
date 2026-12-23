@@ -24,7 +24,7 @@ export const manifest = defineManifest<{
       "SSRF",
       "DNS rebinding",
     ],
-    protocols: ["ABS-FED-HTTPS-1"],
+    protocols: ["ABS-FED-HTTPS-2"],
   },
   identity: {
     accent: "#1d4ed8",

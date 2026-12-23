@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-messaging-federation-https",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "description": "Hardened HTTPS and mutual-TLS transport adapter for AbsoluteJS secure messaging federation.",
   "type": "module",
   "license": "Apache-2.0",
@@ -56,11 +56,11 @@
     "typebox": "^1.4.8"
   },
   "peerDependencies": {
-    "@absolutejs/secure-messaging-federation": ">=0.1.4 <0.2"
+    "@absolutejs/secure-messaging-federation": ">=0.2.0 <0.3"
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.10.0",
-    "@absolutejs/secure-messaging-federation": "0.1.5",
+    "@absolutejs/secure-messaging-federation": "0.2.0",
     "@types/bun": "^1.3.14",
     "prettier": "^3.9.0",
     "typescript": "^5.9.0"

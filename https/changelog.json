@@ -5,6 +5,28 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"summary": "Require exact durable batch receipts on the HTTPS v2 route.",
+					"migration": {
+						"instruction": "Upgrade both peers and use a scoped durable inbox before accepting v2 traffic.",
+						"manual": true
+					},
+					"symbols": [
+						"createHttpsFederationTransportAdapter",
+						"acceptFederationHttpsRequest",
+						"FederationHttpsInbox",
+						"HTTPS_FEDERATION_PROTOCOL",
+						"HTTPS_FEDERATION_MESSAGES_PATH",
+						"FederationHttpsAdvertisement"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.1.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures say why for federation health: a peer's refusal keeps its HTTP status; pin mismatches and a missing certificate are authentication, the address policy is policy, a protocol break is invalid; a reached peer's refusal outranks addresses that never connected",
 					"symbols": [

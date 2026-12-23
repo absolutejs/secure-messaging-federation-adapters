@@ -222,6 +222,8 @@ export const createNodeMutualTlsFederationClient = (
         { federationFailure: "policy" },
       );
     }
+    // Racing writes can dispatch a second POST while the first receipt is pending.
+    if (input.method === "POST") addresses.splice(1);
     const controllers = addresses.map(() => new AbortController());
     try {
       return await Promise.any(
@@ -286,7 +288,7 @@ export const discoverFederationHttpsPeer = async (input: {
     maximumBatchBytes: 1,
     maximumBatchMessages: 1,
     messagesPath:
-      "/.well-known/absolutejs-secure-messaging-federation/v1/messages",
+      "/.well-known/absolutejs-secure-messaging-federation/v2/messages",
     port,
     protocol: HTTPS_FEDERATION_PROTOCOL,
     requiresMutualTls: true,

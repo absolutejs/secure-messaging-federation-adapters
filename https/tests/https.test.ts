@@ -14,6 +14,7 @@ import {
 } from "../src";
 import {
   FEDERATION_CONTRACT,
+  digestCanonical,
   type SignedFederationEnvelope,
 } from "@absolutejs/secure-messaging-federation";
 
@@ -104,12 +105,26 @@ describe("federation HTTPS adapter", () => {
   test("sends one strict batch and delegates acknowledgement to the local inbox", async () => {
     const requests: Array<{ body?: Uint8Array; path: string }> = [];
     const acknowledgements: string[] = [];
+    let invalid = false,
+      wrong = false,
+      clock = 1100;
     const transport = createHttpsFederationTransportAdapter({
+      now: () => clock,
       client: {
         request: async (request) => {
           requests.push({ body: request.body, path: request.path });
           return {
-            body: new Uint8Array(),
+            body: invalid
+              ? new Uint8Array()
+              : new TextEncoder().encode(
+                  JSON.stringify({
+                    protocol: HTTPS_FEDERATION_PROTOCOL,
+                    digest: wrong
+                      ? "wrong"
+                      : await digestCanonical(request.body!),
+                    status: "duplicate",
+                  }),
+                ),
             certificateFingerprintSha256: fingerprint,
             headers: {},
             status: 202,
@@ -117,10 +132,21 @@ describe("federation HTTPS adapter", () => {
         },
       },
       inbox: {
-        acknowledge: async ({ cursor }) => {
+        tenantId: "test",
+        deviceId: "alice",
+        localDomain: "alice.example",
+        durable: true,
+        enqueue: async () => "accepted",
+        assertCurrent: async () => {},
+        quarantine: async () => {},
+        acknowledge: async (cursor) => {
           acknowledgements.push(cursor);
         },
-        receive: async () => ({ cursor: "cursor-1", messages: [signed] }),
+        lease: async () => ({
+          conversationId: "c",
+          cursor: "cursor-1",
+          messages: [signed],
+        }),
       },
       limits,
       localDomain: "alice.example",
@@ -141,6 +167,15 @@ describe("federation HTTPS adapter", () => {
       localDomain: "alice.example",
     });
     expect(acknowledgements).toEqual(["cursor-1"]);
+    wrong = true;
+    await expect(transport.send([signed])).rejects.toThrow();
+    wrong = false;
+    clock = 1500;
+    await expect(transport.send([signed])).rejects.toThrow();
+    expect(requests.length).toBe(2);
+    clock = 1100;
+    invalid = true;
+    await expect(transport.send([signed])).rejects.toThrow();
   });
 
   test("accepts only a certificate-bound origin and local destination", async () => {
@@ -149,6 +184,8 @@ describe("federation HTTPS adapter", () => {
     expect(
       await acceptFederationHttpsRequest({
         inbox: {
+          durable: true,
+          localDomain: "bob.example",
           enqueue: async () => {
             enqueued += 1;
             return "accepted";
@@ -167,11 +204,24 @@ describe("federation HTTPS adapter", () => {
           path: HTTPS_FEDERATION_MESSAGES_PATH,
         },
       }),
-    ).toEqual({ body: new Uint8Array(), status: 202 });
+    ).toEqual({
+      body: new TextEncoder().encode(
+        JSON.stringify({
+          protocol: HTTPS_FEDERATION_PROTOCOL,
+          digest: await digestCanonical(body),
+          status: "accepted",
+        }),
+      ),
+      status: 202,
+    });
     expect(enqueued).toBe(1);
     await expect(
       acceptFederationHttpsRequest({
-        inbox: { enqueue: async () => "accepted" },
+        inbox: {
+          durable: true,
+          localDomain: "bob.example",
+          enqueue: async () => "accepted",
+        },
         limits,
         localDomain: "bob.example",
         request: {
@@ -187,4 +237,30 @@ describe("federation HTTPS adapter", () => {
       }),
     ).rejects.toThrow("metadata");
   });
+});
+
+test("capacity failures and replay conflicts never produce a receipt", async () => {
+  for (const outcome of ["capacity-exceeded", "replay-conflict", undefined]) {
+    await expect(
+      acceptFederationHttpsRequest({
+        inbox: {
+          durable: true,
+          localDomain: "bob.example",
+          enqueue: async () => outcome as never,
+        },
+        limits,
+        localDomain: "bob.example",
+        request: {
+          authenticatedPeerDomain: "alice.example",
+          body: encodeFederationHttpsBatch([signed], limits),
+          headers: {
+            "content-type": "application/absolutejs-federation-batch+json",
+            "x-absolutejs-federation-origin": "alice.example",
+          },
+          method: "POST",
+          path: HTTPS_FEDERATION_MESSAGES_PATH,
+        },
+      }),
+    ).rejects.toThrow();
+  }
 });

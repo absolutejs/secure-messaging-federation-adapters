@@ -1,13 +1,13 @@
 import type {
-  FederationTransportAdapter,
+  FederationInbox,
   SignedFederationEnvelope,
 } from "@absolutejs/secure-messaging-federation";
 
-export const HTTPS_FEDERATION_PROTOCOL = "ABS-FED-HTTPS-1" as const;
+export const HTTPS_FEDERATION_PROTOCOL = "ABS-FED-HTTPS-2" as const;
 export const HTTPS_FEDERATION_WELL_KNOWN_PATH =
   "/.well-known/absolutejs-secure-messaging-federation" as const;
 export const HTTPS_FEDERATION_MESSAGES_PATH =
-  "/.well-known/absolutejs-secure-messaging-federation/v1/messages" as const;
+  "/.well-known/absolutejs-secure-messaging-federation/v2/messages" as const;
 
 export type FederationHttpsAdvertisement = {
   readonly certificateFingerprintsSha256: readonly string[];
@@ -53,16 +53,7 @@ export type FederationMutualTlsClient = {
   ) => Promise<FederationMutualTlsResponse>;
 };
 
-export type FederationHttpsInbox = Pick<
-  FederationTransportAdapter,
-  "acknowledge" | "receive"
-> & {
-  readonly enqueue: (input: {
-    readonly authenticatedPeerDomain: string;
-    readonly messages: readonly SignedFederationEnvelope[];
-  }) => Promise<"accepted" | "duplicate">;
-};
-
+export type FederationHttpsInbox = FederationInbox;
 export type FederationHttpsLimits = {
   readonly maximumBatchBytes: number;
   readonly maximumBatchMessages: number;
