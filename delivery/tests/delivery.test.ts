@@ -423,6 +423,7 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
   const directoryStore = createSyntheticEnrollmentStore();
   const enroll = async (credential: typeof aliceCredential) => {
     const directory = createMessagingDirectory({
+      recovery: { independent: true, verifyContinuity: async () => true },
       tenantId: "test",
       actor: {
         identityId: credential.identityId,
