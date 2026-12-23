@@ -479,6 +479,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     delivery: aliceDelivery,
     deviceCredential: aliceCredential,
     provider: aliceProvider,
+    lifecycle: {
+      authorize: async () => true,
+      verifyRejoin: async () => false,
+      review: async () => undefined,
+    },
     deliveryGuard: {
       tenantId: "test",
       authorize: async () => true,
@@ -491,6 +496,11 @@ test("carries a real strict-E2EE MLS welcome and bidirectional messages across d
     delivery: bobDelivery,
     deviceCredential: bobCredential,
     provider: bobProvider,
+    lifecycle: {
+      authorize: async () => true,
+      verifyRejoin: async () => false,
+      review: async () => undefined,
+    },
     deliveryGuard: {
       tenantId: "test",
       authorize: async () => true,

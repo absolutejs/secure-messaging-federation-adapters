@@ -10,16 +10,16 @@
     },
     "delivery": {
       "name": "@absolutejs/secure-messaging-federation-delivery",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
       },
       "devDependencies": {
         "@absolutejs/changelog": "^0.10.0",
-        "@absolutejs/e2ee": "0.8.1",
-        "@absolutejs/e2ee-mls": "0.6.0",
-        "@absolutejs/secure-messaging": "0.8.0",
+        "@absolutejs/e2ee": "0.8.2",
+        "@absolutejs/e2ee-mls": "0.6.1",
+        "@absolutejs/secure-messaging": "0.9.0",
         "@absolutejs/secure-messaging-federation": "0.2.0",
         "@types/bun": "^1.3.14",
         "prettier": "^3.9.0",
@@ -88,13 +88,13 @@
   "packages": {
     "@absolutejs/changelog": ["@absolutejs/changelog@0.10.0", "", { "dependencies": { "typescript": "^5.8.3" }, "bin": { "absolute-changelog": "dist/cli.js" } }, "sha512-B0IVqK1tMRAtshuj1dhAPOsiMfnq1ZuCoUNKVv2SxWMBCp2ce4PkkQUyQb1++G1Q7niyurzHGGT+UfuP+EQ0kA=="],
 
-    "@absolutejs/e2ee": ["@absolutejs/e2ee@0.8.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" } }, "sha512-ihZTuhps57sjvKgjYZ/40uK5fgNTbo8QdMRLmKJVcadM2/9URpVMLA/rms7OH3osIBsjshNAf/fLI0cEOjOvGw=="],
+    "@absolutejs/e2ee": ["@absolutejs/e2ee@0.8.2", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-xDeqZGwtGPrOMpDt69wX+ixYlsLcifLmiLlcM782R5HUB5ckz1Pb1Kjb4Lqqmxn/yTur9tTVMpmRqArwQfuWnA=="],
 
-    "@absolutejs/e2ee-mls": ["@absolutejs/e2ee-mls@0.6.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "@noble/ciphers": "2.2.0", "@noble/hashes": "2.0.1", "ts-mls": "2.0.0-rc.16", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/e2ee": ">=0.8.1 <0.9.0" } }, "sha512-wk76rDcgolLMt5r+O83bz0j354hT2t01D74mHBpajfw/QZIi89tR7isb6j5pMt1Syex8+bgXJSzEYpMIt/Teag=="],
+    "@absolutejs/e2ee-mls": ["@absolutejs/e2ee-mls@0.6.1", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "@noble/ciphers": "2.2.0", "@noble/hashes": "2.0.1", "ts-mls": "2.0.0-rc.16", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/e2ee": ">=0.8.1 <0.9.0" } }, "sha512-DpMQa4XWVOaCrTyMp7GTvcvNntll55B7Uon2CCFRqaXA0kCdacD3klHVARpBKqV7HSP2A+AUZcq6+E9r5FdEqQ=="],
 
     "@absolutejs/manifest": ["@absolutejs/manifest@0.10.0", "", { "peerDependencies": { "typebox": ">=1.3.0 <2" }, "bin": { "absolute-manifest": "dist/cli.js" } }, "sha512-aBzi7PPFfEl51DdJfB2XXT5KHBiLlB0KeNHsU68XnfeqZmjOtFdxlcxYjbGep94sDTCgAbapNLCT+D4azDL5Eg=="],
 
-    "@absolutejs/secure-messaging": ["@absolutejs/secure-messaging@0.8.0", "", { "dependencies": { "@absolutejs/e2ee": "0.8.1", "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-tnNaOeFCoRXZFAo0C4x5qwkbH5AeBsmHF1PxFhWVZJRV+GVNMXDX2e57v+D4eHn84k/eUL8KHHFh8wE7SmlI0Q=="],
+    "@absolutejs/secure-messaging": ["@absolutejs/secure-messaging@0.9.0", "", { "dependencies": { "@absolutejs/e2ee": "0.8.2", "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-0N9pPrZlLwcN0QB7nifoccksNoWPo/7Up+2h+KYC8IbwZ4tCv0vfSlghD64DvxexbSNB5WrPg1NQ9jOAK/CgiQ=="],
 
     "@absolutejs/secure-messaging-federation": ["@absolutejs/secure-messaging-federation@0.2.0", "", { "dependencies": { "@absolutejs/manifest": "^0.10.0", "typebox": "^1.4.8" }, "peerDependencies": { "@absolutejs/health": ">=0.6.0 <0.8.0" }, "optionalPeers": ["@absolutejs/health"] }, "sha512-9bDLAQutLgZ0NmZAQvuCZfJVtKGbEbaP1FVIUAO/nGM8BbCAKVupY+lPRZOCYCW6wsOTnRINaUxiEN3nc7KZjg=="],
 

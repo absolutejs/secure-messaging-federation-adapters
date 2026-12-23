@@ -58,3 +58,7 @@ Stop old writers and review pending traffic offline. Supply journal with durable
 ## Migration to 0.2
 
 Replace replayStore with inbox from createPostgresFederationStore. Supply its journal under the same verified tenantId, deviceId and localDomain. Reconcile old leases and receipts before switching. Keep the original transport deduplication guarantee. Upgrade HTTPS peers together. Receive ignores legacy cursor hints and leases one committed queue batch. Acknowledge the returned cursor with the same device only after committing application work. A failed application commit waits for lease expiry. Require the protected handler ledger for writes. Session and route lookup must consult current permissions on every call. A revoked or mismatched route blocks that conversation. Review pending holds on the server.
+
+## Secure Messaging 0.9
+
+Before switching clients, stop older writers and reconcile outstanding frames offline. Preserve the dispatch journal, review history and exact outbox IDs across upgrades and conversation removal. Isolate durable storage per tenant and device. Use live authorization, verified rejoin and privileged review callbacks. Recover a claim only after confirming the former worker has stopped and all pending writes have drained.
