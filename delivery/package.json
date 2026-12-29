@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-messaging-federation-delivery",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "DeliveryService bridge from AbsoluteJS secure messaging to authenticated federation transports.",
   "type": "module",
   "license": "Apache-2.0",
@@ -28,7 +28,8 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
@@ -36,7 +37,8 @@
     "README.md",
     "SECURITY.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "publishConfig": {
     "access": "public"
@@ -70,6 +72,8 @@
     "typescript": "^5.9.0"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }

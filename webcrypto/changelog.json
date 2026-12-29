@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Ship offline secure-messaging-federation-webcrypto diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.0.5"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Support Federation 0.2 alongside the existing 0.1 peer range."
 				}
 			],
