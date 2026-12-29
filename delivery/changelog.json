@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Ship offline secure-messaging-federation-delivery diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.2.4"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Support Secure Messaging 0.11 independent recovery authority."
 				}
 			],
@@ -36,11 +46,11 @@
 			"changes": [
 				{
 					"kind": "breaking",
-					"summary": "Require scoped inbox leases and revalidate current sessions before delivery.",
 					"migration": {
 						"instruction": "Provide a durable inbox alongside a matching outgoing journal. Retire the one-shot replay store from the bridge.",
 						"manual": true
 					},
+					"summary": "Require scoped inbox leases and revalidate current sessions before delivery.",
 					"symbols": [
 						"createFederatedDeliveryService",
 						"FederationDeliveryJournal"
@@ -54,11 +64,11 @@
 			"changes": [
 				{
 					"kind": "breaking",
-					"summary": "Persist the original signed envelope and require durable transport deduplication.",
 					"migration": {
 						"instruction": "Provide a tenant and device scoped journal and a transport that rejects conflicting retries.",
 						"manual": true
 					},
+					"summary": "Persist the original signed envelope and require durable transport deduplication.",
 					"symbols": [
 						"createFederatedDeliveryService"
 					]
